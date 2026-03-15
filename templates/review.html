@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% set authenticated = true %}
+{% block title %}Review Duplicates — Duplicate Finder{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2>Review Duplicate Groups</h2>
+  <span class="badge bg-secondary fs-6">{{ total_groups }} group(s)</span>
+</div>
+
+{% if groups %}
+  <p class="text-muted mb-4">
+    Each group contains visually similar photos taken close together.
+    The <span class="badge bg-success">Keep</span> photo is pre-selected (oldest in group).
+    Toggle selections, then click <strong>Confirm Deletions</strong>.
+  </p>
+
+  <form action="{{ url_for('results') }}" method="post" id="review-form">
+    {% for group in groups %}
+      <div class="card mb-4 group-card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span>Group {{ loop.index }} — {{ group | length }} photos</span>
+          <div class="btn-group btn-group-sm">
+            <button type="button" class="btn btn-outline-success" onclick="keepFirst(this)">Keep First</button>
+            <button type="button" class="btn btn-outline-danger" onclick="deleteAll(this)">Delete All Others</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="skipGroup(this)">Skip Group</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            {% for photo in group %}
+              <div class="col-6 col-md-4 col-lg-3">
+                <div class="photo-card {% if loop.first %}keep{% else %}delete{% endif %}"
+                     data-media-id="{{ photo.media_id }}"
+                     onclick="togglePhoto(this)">
+                  <img src="{{ photo.product_url }}"
+                       onerror="this.src='/static/css/placeholder.svg'; this.onerror=null;"
+                       alt="{{ photo.filename }}"
+                       class="photo-thumb" />
+                  <div class="photo-label">
+                    <span class="badge {% if loop.first %}bg-success keep-badge{% else %}bg-danger delete-badge{% endif %}">
+                      {% if loop.first %}Keep{% else %}Delete{% endif %}
+                    </span>
+                  </div>
+                  <div class="photo-meta">
+                    <small>{{ photo.filename }}</small><br/>
+                    <small class="text-muted">
+                      {{ photo.creation_time[:10] if photo.creation_time else "Unknown date" }}
+                    </small><br/>
+                    <small class="text-muted">{{ photo.similarity_pct }}% similar</small>
+                  </div>
+                  <input type="checkbox" name="delete" value="{{ photo.media_id }}"
+                         class="delete-checkbox d-none"
+                         {% if not loop.first %}checked{% endif %} />
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+
+    <div class="sticky-bottom bg-white border-top py-3 d-flex justify-content-between align-items-center">
+      <span class="text-muted" id="delete-count-label">Loading…</span>
+      <div>
+        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary me-2">Cancel</a>
+        <button type="submit" class="btn btn-danger btn-lg" id="confirm-btn">
+          Confirm Deletions
+        </button>
+      </div>
+    </div>
+  </form>
+
+{% else %}
+  <div class="text-center py-5">
+    <span class="fs-1 d-block mb-3">🎉</span>
+    <h4>No duplicates found!</h4>
+    <p class="text-muted">Your library looks clean within the selected parameters.</p>
+    <a href="{{ url_for('index') }}" class="btn btn-primary mt-2">Back to Home</a>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% endblock %}

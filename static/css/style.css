@@ -1,0 +1,82 @@
+/* ---- Photo cards in review page ---- */
+.photo-card {
+  border: 3px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  overflow: hidden;
+  background: #f8f9fa;
+  user-select: none;
+}
+
+.photo-card.keep {
+  border-color: #198754;
+  box-shadow: 0 0 0 2px rgba(25, 135, 84, 0.25);
+}
+
+.photo-card.delete {
+  border-color: #dc3545;
+  box-shadow: 0 0 0 2px rgba(220, 53, 69, 0.15);
+}
+
+.photo-card.skip {
+  border-color: #adb5bd;
+  opacity: 0.5;
+}
+
+.photo-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.photo-thumb {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-label {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+}
+
+.photo-card {
+  position: relative;
+}
+
+.photo-meta {
+  padding: 6px 8px;
+  font-size: 0.75rem;
+  background: #fff;
+  border-top: 1px solid #dee2e6;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+/* ---- Sticky bottom bar ---- */
+.sticky-bottom {
+  position: sticky;
+  bottom: 0;
+  z-index: 100;
+  box-shadow: 0 -2px 8px rgba(0,0,0,0.1);
+}
+
+/* ---- Progress page ---- */
+.progress {
+  border-radius: 12px;
+}
+
+/* ---- General ---- */
+body {
+  background: #f5f6fa;
+}
+
+.card {
+  box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+}
+
+.navbar-brand {
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}

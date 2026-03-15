@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% set authenticated = true %}
+{% block title %}Deletion Instructions — Duplicate Finder{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <h2 class="mb-4">Deletion Instructions</h2>
+
+    {% if photos_to_delete %}
+      <div class="alert alert-warning mb-4">
+        <strong>Important:</strong> The Google Photos API does not support deleting photos programmatically.
+        You must delete each photo manually via the Google Photos website.
+        Click each link below to open the photo, then use <kbd>⋮</kbd> → <strong>Delete photo</strong>.
+      </div>
+
+      <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span><strong>{{ photos_to_delete | length }}</strong> photo(s) selected for deletion</span>
+          <button class="btn btn-sm btn-outline-secondary" onclick="downloadLinks()">
+            Download Links as .txt
+          </button>
+        </div>
+        <div class="list-group list-group-flush" id="delete-list">
+          {% for photo in photos_to_delete %}
+            <div class="list-group-item d-flex justify-content-between align-items-center">
+              <div>
+                <input type="checkbox" class="form-check-input me-2 done-check" />
+                <strong>{{ photo.filename }}</strong>
+                <span class="text-muted small ms-2">
+                  {{ photo.creation_time[:10] if photo.creation_time else "" }}
+                </span>
+              </div>
+              <a href="{{ photo.product_url }}" target="_blank" rel="noopener"
+                 class="btn btn-sm btn-outline-primary">
+                Open in Google Photos &rarr;
+              </a>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="d-flex gap-2">
+        <a href="{{ url_for('review') }}" class="btn btn-outline-secondary">
+          &larr; Back to Review
+        </a>
+        <a href="{{ url_for('index') }}" class="btn btn-primary">
+          Done — Back to Home
+        </a>
+      </div>
+
+      <script id="links-data" type="application/json">
+        {{ photos_to_delete | map(attribute='product_url') | list | tojson }}
+      </script>
+
+    {% else %}
+      <div class="text-center py-5">
+        <span class="fs-1 d-block mb-3">✅</span>
+        <h4>Nothing selected for deletion.</h4>
+        <p class="text-muted">You didn't mark any photos for deletion.</p>
+        <a href="{{ url_for('review') }}" class="btn btn-primary mt-2">
+          &larr; Back to Review
+        </a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function downloadLinks() {
+  const links = JSON.parse(document.getElementById("links-data").textContent);
+  const text = links.join("\n");
+  const blob = new Blob([text], { type: "text/plain" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "photos_to_delete.txt";
+  a.click();
+}
+</script>
+{% endblock %}

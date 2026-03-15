@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Local Test — Duplicate Finder{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="alert alert-info mb-4">
+      <strong>Local test mode</strong> — Scans the <code>sample-photos/</code> folder instead of Google Photos.
+      No login required.
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <h5 class="card-title">Scan Local Photos</h5>
+        <form id="local-scan-form">
+          <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+              <label for="time_window" class="form-label">Time window (minutes)</label>
+              <input type="number" class="form-control" id="time_window" name="time_window"
+                     value="5" min="1" max="60" />
+              <div class="form-text">Photos taken within this window are compared.</div>
+            </div>
+            <div class="col-sm-6">
+              <label for="threshold" class="form-label">Similarity threshold (0–64)</label>
+              <input type="number" class="form-control" id="threshold" name="threshold"
+                     value="10" min="0" max="64" />
+              <div class="form-text">Lower = stricter. 0 = identical, ≤10 = near-duplicate.</div>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg" id="start-btn">
+            Start Local Scan
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById("local-scan-form").addEventListener("submit", function(e) {
+  e.preventDefault();
+  const btn = document.getElementById("start-btn");
+  btn.disabled = true;
+  btn.textContent = "Starting...";
+  fetch("/local/scan/start", { method: "POST", body: new FormData(this) })
+    .then(r => r.json())
+    .then(data => {
+      if (data.job_id) {
+        window.location.href = "/scan?job_id=" + data.job_id;
+      } else {
+        alert("Error: " + JSON.stringify(data));
+        btn.disabled = false;
+        btn.textContent = "Start Local Scan";
+      }
+    });
+});
+</script>
+{% endblock %}

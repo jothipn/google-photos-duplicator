@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% set authenticated = authenticated %}
+{% block title %}Google Photos Duplicate Finder{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="text-center mb-5">
+      <h1 class="display-5 fw-bold">Google Photos<br/>Near-Duplicate Finder</h1>
+      <p class="lead text-muted mt-3">
+        Scan your Google Photos library, identify visually similar burst shots,
+        and remove the ones you don't need.
+      </p>
+    </div>
+
+    {% if authenticated %}
+      <div class="card border-success mb-4">
+        <div class="card-body d-flex align-items-center gap-3">
+          <span class="fs-2">✅</span>
+          <div>
+            <h5 class="mb-1">Connected to Google Photos</h5>
+            <p class="mb-0 text-muted">Your OAuth session is active.</p>
+          </div>
+        </div>
+      </div>
+
+      {% if summary and summary.total_cached > 0 %}
+        <div class="card mb-4">
+          <div class="card-body">
+            <h5 class="card-title">Previous Scan Cache</h5>
+            <p class="mb-1">
+              <strong>{{ summary.total_cached }}</strong> photos hashed and cached.
+              Last scan: <code>{{ summary.last_scanned[:19] if summary.last_scanned else "unknown" }}</code>
+            </p>
+            <p class="text-muted small mb-0">
+              Starting a new scan will reuse cached hashes for unchanged photos (incremental scan).
+            </p>
+          </div>
+        </div>
+      {% endif %}
+
+      {% if last_groups_count is not none %}
+        <div class="alert alert-info">
+          Last scan found <strong>{{ last_groups_count }}</strong> duplicate group(s).
+          <a href="{{ url_for('review') }}" class="alert-link ms-2">Review them &rarr;</a>
+        </div>
+      {% endif %}
+
+      <div class="card">
+        <div class="card-body">
+          <h5 class="card-title">Start a New Scan</h5>
+          <form action="{{ url_for('scan_start') }}" method="post" id="scan-form">
+
+            <!-- Date range -->
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Date Range</label>
+              <div class="d-flex flex-wrap gap-2 mb-2" id="preset-btns">
+                <button type="button" class="btn btn-outline-primary btn-sm preset-btn active"
+                        data-preset="all">All time</button>
+                <button type="button" class="btn btn-outline-primary btn-sm preset-btn"
+                        data-preset="last_month">Last month</button>
+                <button type="button" class="btn btn-outline-primary btn-sm preset-btn"
+                        data-preset="last_2_months">Last 2 months</button>
+                <button type="button" class="btn btn-outline-primary btn-sm preset-btn"
+                        data-preset="last_3_months">Last 3 months</button>
+                <button type="button" class="btn btn-outline-primary btn-sm preset-btn"
+                        data-preset="this_year">This year</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm preset-btn"
+                        data-preset="custom">Custom…</button>
+              </div>
+              <input type="hidden" name="date_preset" id="date_preset" value="all" />
+
+              <!-- Custom date inputs (hidden unless custom selected) -->
+              <div id="custom-dates" class="row g-2 d-none">
+                <div class="col-sm-6">
+                  <label for="start_date" class="form-label">From</label>
+                  <input type="date" class="form-control" id="start_date" name="start_date" />
+                </div>
+                <div class="col-sm-6">
+                  <label for="end_date" class="form-label">To</label>
+                  <input type="date" class="form-control" id="end_date" name="end_date" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Detection settings -->
+            <div class="row g-3 mb-3">
+              <div class="col-sm-6">
+                <label for="time_window" class="form-label">Time window (minutes)</label>
+                <input type="number" class="form-control" id="time_window" name="time_window"
+                       value="5" min="1" max="60" />
+                <div class="form-text">Photos taken within this window are compared.</div>
+              </div>
+              <div class="col-sm-6">
+                <label for="threshold" class="form-label">Similarity threshold (0–64)</label>
+                <input type="number" class="form-control" id="threshold" name="threshold"
+                       value="10" min="0" max="64" />
+                <div class="form-text">Lower = stricter. 0 = identical, ≤10 = near-duplicate.</div>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg" id="start-btn">
+              Start Scan
+            </button>
+          </form>
+        </div>
+      </div>
+
+    {% else %}
+      <div class="card">
+        <div class="card-body text-center py-5">
+          <span class="fs-1 mb-3 d-block">🔑</span>
+          <h4>Connect Your Google Photos</h4>
+          <p class="text-muted">
+            Sign in with Google to allow this app to read your photo library.
+            Your photos are never uploaded — only thumbnail hashes are stored locally.
+          </p>
+          <a href="{{ url_for('auth_login') }}" class="btn btn-primary btn-lg mt-2">
+            Connect Google Photos
+          </a>
+        </div>
+      </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ---- Date preset buttons ----
+document.querySelectorAll(".preset-btn").forEach(btn => {
+  btn.addEventListener("click", function() {
+    document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active", "btn-primary"));
+    this.classList.add("active");
+    // Keep outline style but highlight active
+    document.querySelectorAll(".preset-btn").forEach(b => {
+      b.classList.remove("btn-primary", "btn-secondary");
+      b.classList.add(b.dataset.preset === "custom" ? "btn-outline-secondary" : "btn-outline-primary");
+    });
+    this.classList.remove("btn-outline-primary", "btn-outline-secondary");
+    this.classList.add(this.dataset.preset === "custom" ? "btn-secondary" : "btn-primary");
+
+    const preset = this.dataset.preset;
+    document.getElementById("date_preset").value = preset;
+    const customDiv = document.getElementById("custom-dates");
+    if (preset === "custom") {
+      customDiv.classList.remove("d-none");
+      // Default custom range: last 30 days
+      const today = new Date();
+      const prior = new Date(today); prior.setDate(prior.getDate() - 30);
+      document.getElementById("end_date").value = today.toISOString().slice(0,10);
+      document.getElementById("start_date").value = prior.toISOString().slice(0,10);
+    } else {
+      customDiv.classList.add("d-none");
+    }
+  });
+});
+
+// ---- Scan form submit ----
+document.getElementById("scan-form")?.addEventListener("submit", function(e) {
+  e.preventDefault();
+  const preset = document.getElementById("date_preset").value;
+  if (preset === "custom") {
+    const s = document.getElementById("start_date").value;
+    const en = document.getElementById("end_date").value;
+    if (!s || !en) { alert("Please select both a start and end date."); return; }
+    if (s > en) { alert("Start date must be before end date."); return; }
+  }
+  const btn = document.getElementById("start-btn");
+  btn.disabled = true;
+  btn.textContent = "Starting...";
+  fetch(this.action, { method: "POST", body: new FormData(this) })
+    .then(r => r.json())
+    .then(data => {
+      if (data.job_id) {
+        window.location.href = "/scan?job_id=" + data.job_id;
+      } else {
+        alert("Error starting scan: " + JSON.stringify(data));
+        btn.disabled = false;
+        btn.textContent = "Start Scan";
+      }
+    });
+});
+</script>
+{% endblock %}

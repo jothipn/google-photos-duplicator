@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% set authenticated = true %}
+{% block title %}Scanning — Duplicate Finder{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <h2 class="mb-2">Scanning Your Library</h2>
+    <p class="text-muted mb-4" id="date-range-label"></p>
+
+    <div id="scan-status">
+      <div class="card mb-4">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span id="status-text" class="fw-semibold">Initializing…</span>
+            <span id="count-text" class="text-muted small"></span>
+          </div>
+          <div class="progress" style="height: 24px;">
+            <div id="progress-bar"
+                 class="progress-bar progress-bar-striped progress-bar-animated"
+                 role="progressbar"
+                 style="width: 0%">0%</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="stats-row" class="row text-center mb-4 d-none">
+        <div class="col-4">
+          <div class="card">
+            <div class="card-body py-3">
+              <div class="fs-3 fw-bold" id="stat-total">—</div>
+              <div class="text-muted small">Total Photos</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="card">
+            <div class="card-body py-3">
+              <div class="fs-3 fw-bold" id="stat-scanned">—</div>
+              <div class="text-muted small">Scanned</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="card">
+            <div class="card-body py-3">
+              <div class="fs-3 fw-bold text-warning" id="stat-groups">—</div>
+              <div class="text-muted small">Duplicate Groups</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="done-section" class="d-none">
+        <div class="alert alert-success">
+          <strong>Scan complete!</strong>
+          Found <span id="done-groups"></span> duplicate group(s) across your library.
+        </div>
+        <a href="{{ url_for('review') }}" class="btn btn-success btn-lg">
+          Review Duplicates &rarr;
+        </a>
+        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary btn-lg ms-2">
+          Back to Home
+        </a>
+      </div>
+
+      <div id="error-section" class="d-none">
+        <div class="alert alert-danger">
+          <strong>Scan failed.</strong> <span id="error-msg"></span>
+        </div>
+        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">Back to Home</a>
+      </div>
+
+      <div id="no-job-section" class="{% if job_id %}d-none{% endif %}">
+        <div class="alert alert-warning">No active scan. Please start a scan from the home page.</div>
+        <a href="{{ url_for('index') }}" class="btn btn-primary">Go Home</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const jobId = "{{ job_id or '' }}";
+  if (!jobId) return;
+
+  const bar = document.getElementById("progress-bar");
+  const statusText = document.getElementById("status-text");
+  const countText = document.getElementById("count-text");
+  const statsRow = document.getElementById("stats-row");
+  const doneSection = document.getElementById("done-section");
+  const errorSection = document.getElementById("error-section");
+
+  function poll() {
+    fetch("/scan/progress?job_id=" + jobId)
+      .then(r => r.json())
+      .then(data => {
+        const total = data.total || 0;
+        const scanned = data.scanned || 0;
+        const groups = data.found_groups || 0;
+        if (data.date_range_label) {
+          document.getElementById("date-range-label").textContent = "Range: " + data.date_range_label;
+        }
+        const pct = total > 0 ? Math.round((scanned / total) * 100) : 0;
+
+        bar.style.width = pct + "%";
+        bar.textContent = pct + "%";
+        countText.textContent = total > 0 ? `${scanned} / ${total}` : "";
+
+        document.getElementById("stat-total").textContent = total || "…";
+        document.getElementById("stat-scanned").textContent = scanned;
+        document.getElementById("stat-groups").textContent = groups;
+        statsRow.classList.remove("d-none");
+
+        if (data.status === "done") {
+          bar.classList.remove("progress-bar-animated", "progress-bar-striped");
+          bar.classList.add("bg-success");
+          bar.style.width = "100%";
+          bar.textContent = "100%";
+          statusText.textContent = "Done!";
+          document.getElementById("done-groups").textContent = groups;
+          doneSection.classList.remove("d-none");
+        } else if (data.status === "error") {
+          bar.classList.add("bg-danger");
+          statusText.textContent = "Error";
+          document.getElementById("error-msg").textContent = data.error || "Unknown error";
+          errorSection.classList.remove("d-none");
+        } else {
+          statusText.textContent = scanned === 0 ? "Fetching photo list…" : "Hashing photos…";
+          setTimeout(poll, 2000);
+        }
+      })
+      .catch(() => setTimeout(poll, 3000));
+  }
+
+  poll();
+})();
+</script>
+{% endblock %}
